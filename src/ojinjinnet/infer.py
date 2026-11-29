@@ -381,7 +381,7 @@ class OjinjinClassifier:
 
 
 class OjinjinCascadeClassifier:
-    """Two-stage CPU cascade routing (~90% handled by 1.22 MB Nano, ~10% escalated to 49.5 MB Pro).
+    """Two-stage CPU cascade routing (~95% handled by 1.08 MB Nano, ~5% escalated to 49.5 MB Pro).
 
     Supports two routing strategies:
       - `l2d` (default when `model_cascade_int8.onnx` is present): uses Nano's trained FP-aware
