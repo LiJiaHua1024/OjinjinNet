@@ -1,151 +1,147 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30",
-  "benchmarkNote": "基于封存 OjinjinBench-v3 Hard（1,434 条困难压测卷，含 159 条隐蔽 AI 与 394 条高难真人）+ 融合实测；吞吐量取同机 4 核 CPU ONNX Runtime 20 条混合分桶并行实测",
+  "benchmarkNote": "OjinjinBench-v3 Hard（端到端）",
   "models": {
     "ojinjinnet_v1_5_0_pro": {
       "title": "OjinjinNet v1.5.0 完整版 (Pro)",
-      "shortDescription": "旗舰语义档（MacBERT-6L SmoothQuant INT8），面对去模板隐蔽 AI 与高难科普长评表现最优；可单独使用，或与 Nano 组成快慢级联。",
+      "shortDescription": "高难隐蔽水军识别最强，支持与 Nano 组成快慢级联。",
       "catchRatePct": 94.4,
       "falsePositivePct": 0.41,
-      "throughputPerSec": 133,
-      "extraNote": "Bench-v3 Real（2,987 条）开箱召回 96.2%、仅 3 条误杀（高难真人 0 误杀）；Hard 纯文本 PR-AUC 0.9398。"
+      "mflops": 5586.8
     },
     "ojinjinnet_v1_5_0_lite": {
       "title": "OjinjinNet v1.5.0 轻量版 (Lite)",
-      "shortDescription": "端侧主力均衡档（MiniRBT-6L RichPool INT8），单模型即可达到接近旗舰的拦截能力，体积仅 Pro 的约 1/7，速度提升近 6 倍。",
+      "shortDescription": "单模型主力档，体积小且识别精度接近 Pro。",
       "catchRatePct": 93.9,
       "falsePositivePct": 0.66,
-      "throughputPerSec": 766,
-      "extraNote": "Bench-v3 Real 开箱召回 96.2%、仅 3 条误杀；Hard 主指标全面反超上代 49.5 MB Pro v1.4。"
+      "mflops": 666.9
     },
     "ojinjinnet_v1_5_0_nano": {
       "title": "OjinjinNet v1.5.0 极速版 (Nano)",
-      "shortDescription": "极致轻快档（RepConv17 重参数 Static QDQ INT8），超小体积与弹幕级吞吐，适合低功耗常驻，或作为 Nano→Pro 两级级联第一级。",
+      "shortDescription": "体积最小速度最快，日常评论区已够用，或作级联初筛。",
       "catchRatePct": 90.7,
       "falsePositivePct": 0.57,
-      "throughputPerSec": 8969,
-      "extraNote": "Bench-v3 Real 开箱召回 97.2%、仅 1 条误杀（近 1 年视频全 0 误杀）；内置 L2D-FP 分诊头支持与 Pro 级联。"
+      "mflops": 12.2
     },
     "ojinjinnet_v1_4_0_pro": {
       "title": "OjinjinNet v1.4.0 完整版 (Pro)",
-      "shortDescription": "v1.4 旗舰语义档（MacBERT-6L INT8），Bench-v3 Real 开箱召回 95.3%、仅 2 条误杀（高难真人 0 误杀）。",
+      "shortDescription": "v1.4 旗舰语义档。",
       "catchRatePct": 92.1,
       "falsePositivePct": 0.66,
-      "throughputPerSec": 126
+      "mflops": 5586.8
     },
     "ojinjinnet_v1_4_0_lite": {
       "title": "OjinjinNet v1.4.0 轻量版 (Lite)",
-      "shortDescription": "v1.4 轻量蒸馏档（MiniRBT-6L INT8），Bench-v3 Real 开箱召回 93.4%、仅 2 条误杀。",
+      "shortDescription": "v1.4 轻量蒸馏档。",
       "catchRatePct": 90.2,
       "falsePositivePct": 0.74,
-      "throughputPerSec": 870
+      "mflops": 637.5
     },
     "ojinjinnet_v1_4_0_nano": {
       "title": "OjinjinNet v1.4.0 极速版 (Nano)",
-      "shortDescription": "v1.4 极速档（1.22 MB Static QDQ INT8），Bench-v3 Real 开箱召回 96.2%、仅 3 条误杀。",
+      "shortDescription": "v1.4 极速档。",
       "catchRatePct": 93.0,
       "falsePositivePct": 0.49,
-      "throughputPerSec": 10870
+      "mflops": 8.1
     },
     "ojinjinnet_v1_4_0_standard": {
       "title": "OjinjinNet v1.4.0 标准版 (Standard · 已退役)",
-      "shortDescription": "v1.4 标准档（4 层 BGE-small INT8）；v1.5 起已被体积不到一半的 Lite v1.5 反超并正式退役。",
+      "shortDescription": "v1.4 标准档（v1.5 起已由 Lite 替代）。",
       "catchRatePct": 94.4,
       "falsePositivePct": 0.66,
-      "throughputPerSec": 417
+      "mflops": 1677.7
     },
     "ojinjinnet_v1_3_0_pro": {
       "title": "OjinjinNet v1.3.0 Pro（历史版本）",
-      "shortDescription": "v1.3 历史归档版本，引入 AL-R3 主动学习与反稀释重训。",
+      "shortDescription": "v1.3 历史旗舰档。",
       "catchRatePct": 87.8,
       "falsePositivePct": 1.31,
-      "throughputPerSec": 127
+      "mflops": 5586.8
     },
     "ojinjinnet_v1_3_0_lite": {
       "title": "OjinjinNet v1.3.0 Lite（历史版本）",
-      "shortDescription": "v1.3 历史轻量归档版本。",
+      "shortDescription": "v1.3 历史轻量档。",
       "catchRatePct": 81.3,
       "falsePositivePct": 1.31,
-      "throughputPerSec": 823
+      "mflops": 637.5
     },
     "ojinjinnet_v1_3_0_nano": {
       "title": "OjinjinNet v1.3.0 Nano（历史版本）",
-      "shortDescription": "v1.3 历史极速归档版本。",
+      "shortDescription": "v1.3 历史极速档。",
       "catchRatePct": 85.5,
       "falsePositivePct": 1.31,
-      "throughputPerSec": 10582
+      "mflops": 8.1
     },
     "ojinjinnet_v1_3_0_standard": {
       "title": "OjinjinNet v1.3.0 Standard（历史版本）",
-      "shortDescription": "v1.3 历史标准归档版本。",
+      "shortDescription": "v1.3 历史标准档。",
       "catchRatePct": 82.2,
       "falsePositivePct": 1.31,
-      "throughputPerSec": 379
+      "mflops": 1677.7
     },
     "ojinjinnet_v1_2_0_pro": {
       "title": "OjinjinNet v1.2.0 Pro（历史版本）",
-      "shortDescription": "v1.2 历史归档版本，引入 AL-R2 与并行分桶加速。",
+      "shortDescription": "v1.2 历史旗舰档。",
       "catchRatePct": 89.7,
       "falsePositivePct": 0.98,
-      "throughputPerSec": 124
+      "mflops": 5586.8
     },
     "ojinjinnet_v1_2_0_lite": {
       "title": "OjinjinNet v1.2.0 Lite（历史版本）",
-      "shortDescription": "v1.2 历史轻量归档版本。",
+      "shortDescription": "v1.2 历史轻量档。",
       "catchRatePct": 77.1,
       "falsePositivePct": 1.97,
-      "throughputPerSec": 826
+      "mflops": 637.5
     },
     "ojinjinnet_v1_2_0_nano": {
       "title": "OjinjinNet v1.2.0 Nano（历史版本）",
-      "shortDescription": "v1.2 初代极速档，首次引入 Nano 与 Nano→Pro 两级级联。",
+      "shortDescription": "v1.2 初代极速档。",
       "catchRatePct": 72.9,
       "falsePositivePct": 1.64,
-      "throughputPerSec": 10000
+      "mflops": 8.1
     },
     "ojinjinnet_v1_2_0_standard": {
       "title": "OjinjinNet v1.2.0 Standard（历史版本）",
-      "shortDescription": "v1.2 历史标准归档版本。",
+      "shortDescription": "v1.2 历史标准档。",
       "catchRatePct": 62.6,
       "falsePositivePct": 3.36,
-      "throughputPerSec": 382
+      "mflops": 1677.7
     },
     "ojinjinnet_v1_1_0_pro": {
       "title": "OjinjinNet v1.1.0 Pro（历史版本）",
-      "shortDescription": "v1.1 历史归档版本（Bench-v3 Hard 综合 PR-AUC 0.9654，串行分桶吞吐基准）。",
+      "shortDescription": "v1.1 历史旗舰档。",
       "falsePositivePct": 1.31,
-      "throughputPerSec": 83
+      "mflops": 5586.8
     },
     "ojinjinnet_v1_1_0_lite": {
       "title": "OjinjinNet v1.1.0 Lite（历史版本）",
-      "shortDescription": "v1.1 历史轻量归档版本（Bench-v3 Hard 综合 PR-AUC 0.9582）。",
+      "shortDescription": "v1.1 历史轻量档。",
       "falsePositivePct": 1.97,
-      "throughputPerSec": 448
+      "mflops": 637.5
     },
     "ojinjinnet_v1_1_0_standard": {
       "title": "OjinjinNet v1.1.0 Standard（历史版本）",
-      "shortDescription": "v1.1 历史标准归档版本（Bench-v3 Hard 综合 PR-AUC 0.9513）。",
+      "shortDescription": "v1.1 历史标准档。",
       "falsePositivePct": 1.64,
-      "throughputPerSec": 241
+      "mflops": 1677.7
     },
     "ojinjinnet_v1_0_0_pro": {
-      "title": "OjinjinNet v1.0.0 Pro（初代历史版本）",
-      "shortDescription": "v1.0 初代归档版本（Bench-v3 Hard 综合 PR-AUC 0.9638）。",
+      "title": "OjinjinNet v1.0.0 Pro（历史版本）",
+      "shortDescription": "v1.0 初代旗舰档。",
       "falsePositivePct": 1.31,
-      "throughputPerSec": 83
+      "mflops": 5586.8
     },
     "ojinjinnet_v1_0_0_lite": {
-      "title": "OjinjinNet v1.0.0 Lite（初代历史版本）",
-      "shortDescription": "v1.0 初代轻量归档版本（Bench-v3 Hard 综合 PR-AUC 0.9184）。",
+      "title": "OjinjinNet v1.0.0 Lite（历史版本）",
+      "shortDescription": "v1.0 初代轻量档。",
       "falsePositivePct": 3.61,
-      "throughputPerSec": 448
+      "mflops": 637.5
     },
     "ojinjinnet_v1_0_0_standard": {
-      "title": "OjinjinNet v1.0.0 Standard（初代历史版本）",
-      "shortDescription": "v1.0 初代标准归档版本（Bench-v3 Hard 综合 PR-AUC 0.9436）。",
+      "title": "OjinjinNet v1.0.0 Standard（历史版本）",
+      "shortDescription": "v1.0 初代标准档。",
       "falsePositivePct": 1.64,
-      "throughputPerSec": 241
+      "mflops": 1677.7
     }
   }
 }
