@@ -1,7 +1,7 @@
 # OjinjinNet
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v1.5.0-brightgreen.svg)](../../releases)
+[![Release](https://img.shields.io/badge/Release-v1.5.1-brightgreen.svg)](../../releases)
 [![ONNX Runtime](https://img.shields.io/badge/Runtime-ONNX%20INT8-green.svg)](https://onnxruntime.ai/)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](pyproject.toml)
 
