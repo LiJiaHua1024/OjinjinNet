@@ -39,7 +39,8 @@ def optimized(request, tmp_path):
 def test_patterns_applied(optimized):
     variant, _, _, applied = optimized
     if variant == "nano":
-        assert applied == ["channel-split"]
+        assert "channel-split" in applied
+        assert "constants-to-initializers" in applied
     else:
         assert "attention-mask" in applied
         assert "token-type-fold" in applied
@@ -81,7 +82,8 @@ def test_nano_cascade_bitwise(tmp_path):
         pytest.skip("cascade model not present")
     dst = tmp_path / "opt.onnx"
     applied = optimize_onnx.optimize(str(src), str(dst))
-    assert applied == ["channel-split"]
+    assert "channel-split" in applied
+    assert "constants-to-initializers" in applied
     reference = ort.InferenceSession(str(src), providers=["CPUExecutionProvider"])
     optimized_sess = ort.InferenceSession(str(dst), providers=["CPUExecutionProvider"])
     feeds = _feeds(3, 50, 20)

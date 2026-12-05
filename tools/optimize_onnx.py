@@ -14,7 +14,9 @@ original models on every input (verified by tools/validate_onnx.py or the
      deduplicated across layers, then collapsed to a single Concat directly on
      Shape(input_ids);
   4. nano's even-width channel halves are produced by one Split instead of two
-     Slice chains.
+     Slice chains;
+  5. every Constant node becomes an initializer, so constants are loaded once
+     at session creation instead of executing as kernels per inference.
 
 Usage:
     python tools/optimize_onnx.py models/lite/model_int8.onnx out/lite_opt.onnx
@@ -266,6 +268,38 @@ def split_even_channel_halves(graph):
     return True
 
 
+def constants_to_initializers(graph):
+    """Turn Constant nodes into initializers.
+
+    An initializer is loaded once at session creation and never executes as a
+    runtime kernel, which is strictly cheaper on every ONNX Runtime build than
+    re-materializing the constant per inference. Values are identical.
+    """
+    outputs = {x.name for x in graph.output}
+    init_names = {x.name for x in graph.initializer}
+    moved = 0
+    keep = []
+    for node in graph.node:
+        if (
+            node.op_type == "Constant"
+            and len(node.output) == 1
+            and node.output[0] not in outputs
+            and node.output[0] not in init_names
+        ):
+            attr = next((a for a in node.attribute if a.name == "value"), None)
+            if attr is not None and attr.type == onnx.AttributeProto.TENSOR:
+                arr = numpy_helper.to_array(attr.t)
+                graph.initializer.append(numpy_helper.from_array(arr, name=node.output[0]))
+                init_names.add(node.output[0])
+                moved += 1
+                continue
+        keep.append(node)
+    if moved:
+        del graph.node[:]
+        graph.node.extend(keep)
+    return moved > 0
+
+
 def optimize(src, dst):
     model = onnx.load(src)
     applied = []
@@ -281,6 +315,8 @@ def optimize(src, dst):
     if split_even_channel_halves(model.graph):
         applied.append("channel-split")
     dce(model.graph)
+    if constants_to_initializers(model.graph):
+        applied.append("constants-to-initializers")
     onnx.checker.check_model(model)
     onnx.save(model, dst)
     return applied
