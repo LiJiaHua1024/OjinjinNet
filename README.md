@@ -140,6 +140,7 @@ print(cascade.predict_detailed(["确实难绷", "怕的不是工具变强，是�
 3. **`RepConv17` 数学等价结构重参数化（`Nano v1.5`）**：训练期保持 4 路多尺度空洞深度卷积（`k=3` 与 `k=5, d∈{1,2,4}`）捕捉长距离句式，导出 ONNX 前将 4 路卷积与偏置数学等价折叠为单层 `Conv1d(k=17)`（数值误差 `<2e-7`），配合低秩词表嵌入与去 Trigram 精简，使 `Nano` 从初版 `1.72 MB / 3.42 ms` 压缩至 **`1.08 MB / 2.23 ms`**（同时较 `v1.4` 缩小 `11%`），保持 `20.9k 条/秒` 弹幕级吞吐。
 4. **SmoothQuant 修复 768 维中文 Encoder 的 INT8 精度损失**：在导出 `MacBERT-6L` 阶段插入等价通道缩放（`α=0.80`，权重增量约 `60 KB`），缓解 FFN 输出 `18×` 离群值导致的量化退化，`v1.5 Pro` INT8 与 FP32 相关系数达 `0.9991`。
 5. **词表按频裁剪、Head-Tail 截断与并行分桶推理**：词表裁剪至 `4,096 / 8,192 / 10,000`，超长评论保留前 140 与后 50 token；内置 8K 词片 LRU 缓存、`≤32 / ≤64 / ≤128 / ≤192` token 分桶、桶内长度排序与约 1K padded-token 自适应并行批大小（`--parallel-buckets`），在常见整页分布上串并行输出零误差（`max_logit_diff = 0`）。
+6. **位精确 ONNX 图优化工具（`tools/optimize_onnx.py`）**：对发布的 INT8 模型做纯结构性图改写——注意力掩码链化简为 `Unsqueeze + Where`、恒为零的 token-type 嵌入常数折叠、跨层共享并直连 `Shape(input_ids)` 的 reshape 形状算术、Nano 偶数通道半切合并为单次 `Split`；不改任何激活/权重算术，输出与原模型**逐位一致**（`bitwise exact`，测试覆盖多种 batch/序列长度/padding）。Lite 节点数 `759 → 457`、Pro `708 → 406`、Nano `309 → 283`。该优化随模型文件分发，对手机 ONNX Runtime、桌面与 `onnxruntime-web`（JS/WASM）等所有运行时透明生效，对图优化能力受限的精简/移动端构建收益更明显。用法：`python tools/optimize_onnx.py models/lite/model_int8.onnx out/lite_opt.onnx`。
 
 ---
 
