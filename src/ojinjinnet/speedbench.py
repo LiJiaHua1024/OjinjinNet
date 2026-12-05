@@ -27,6 +27,15 @@ def synthetic_page(seed: int = 0) -> list[str]:
     ]
 
 
+def synthetic_varied_page(seed: int = 0, count: int = 160) -> list[str]:
+    """Return a deterministic larger page with lengths varying inside every bucket."""
+    rng = random.Random(seed)
+    return [
+        "".join(rng.choice(CJK_CHARS) for _ in range(rng.randint(4, 126) - 2))
+        for _ in range(count)
+    ]
+
+
 def time_call(fn: Callable[[], Any], reps: int, warmup: int) -> dict[str, float]:
     for _ in range(warmup):
         fn()
@@ -52,8 +61,9 @@ def bench_one(
     warmup: int,
     batch_size: int,
     seed: int,
+    workload: str,
 ) -> dict[str, Any]:
-    texts = synthetic_page(seed)
+    texts = synthetic_varied_page(seed) if workload == "varied" else synthetic_page(seed)
     clf = OjinjinClassifier(model_dir, num_threads=num_threads, parallel_buckets=False)
     try:
         seq_lens = sorted({len(clf.tokenizer.encode(t, max_len=clf.max_len, head_len=clf.head_len)) for t in texts})
@@ -102,6 +112,9 @@ def main() -> None:
     parser.add_argument("--warmup", type=int, default=5)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument(
+        "--workload", choices=["page", "varied"], default="page", help="Synthetic comment length distribution"
+    )
     parser.add_argument("--json-out", type=Path, default=None)
     args = parser.parse_args()
 
@@ -114,6 +127,7 @@ def main() -> None:
             warmup=args.warmup,
             batch_size=args.batch_size,
             seed=args.seed,
+            workload=args.workload,
         )
         for n in thread_counts
     ]

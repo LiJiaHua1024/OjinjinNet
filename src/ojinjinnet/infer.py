@@ -12,6 +12,7 @@ import concurrent.futures
 import json
 import math
 import os
+import re
 import sys
 import threading
 import unicodedata
@@ -61,6 +62,26 @@ def _is_chinese_char(cp: int) -> bool:
 @lru_cache(maxsize=4096)
 def _strip_accents(text: str) -> str:
     return "".join(ch for ch in unicodedata.normalize("NFD", text) if unicodedata.category(ch) != "Mn")
+
+
+_CJK_RUN_RE = re.compile(r"[\u4e00-\u9fff]+")
+
+
+def _build_ascii_actions() -> tuple[int, ...]:
+    actions: list[int] = []
+    for cp in range(128):
+        ch = chr(cp)
+        if cp == 0 or _is_control(ch):
+            actions.append(0)
+        elif _is_whitespace(ch):
+            actions.append(1)
+        else:
+            actions.append(2)
+    return tuple(actions)
+
+
+# 0 = drop, 1 = whitespace boundary, 2 = ordinary raw-token character.
+_ASCII_ACTIONS = _build_ascii_actions()
 
 
 class WordPieceTokenizer:
@@ -172,25 +193,54 @@ class WordPieceTokenizer:
         raw: list[str] = []
         vocab_get = self.vocab.get
         unk_id = self.unk_id
+        split_raw_token = self._split_raw_token
+        wordpiece = self._wordpiece
+        if not text:
+            return [self.cls_id, self.sep_id]
 
         def flush_raw() -> None:
             if not raw:
                 return
-            for tok in self._split_raw_token("".join(raw)):
-                ids.extend(self._wordpiece(tok))
+            for tok in split_raw_token("".join(raw)):
+                ids.extend(wordpiece(tok))
             raw.clear()
 
-        for ch in text:
-            cp = ord(ch)
-            if cp == 0 or cp == 0xFFFD or _is_control(ch):
-                continue
-            if _is_whitespace(ch):
+        def scan_segment(segment: str) -> None:
+            for ch in segment:
+                cp = ord(ch)
+                if cp < 128:
+                    action = _ASCII_ACTIONS[cp]
+                    if action == 0:
+                        continue
+                    if action == 1:
+                        flush_raw()
+                    else:
+                        raw.append(ch)
+                elif 0x4E00 <= cp <= 0x9FFF:
+                    if raw:
+                        flush_raw()
+                    ids.append(vocab_get(ch, unk_id))
+                elif cp == 0xFFFD or _is_control(ch):
+                    continue
+                elif _is_whitespace(ch):
+                    flush_raw()
+                elif _is_chinese_char(cp):
+                    if raw:
+                        flush_raw()
+                    ids.append(vocab_get(ch, unk_id))
+                else:
+                    raw.append(ch)
+
+        pos = 0
+        for match in _CJK_RUN_RE.finditer(text):
+            if match.start() > pos:
+                scan_segment(text[pos : match.start()])
+            if raw:
                 flush_raw()
-            elif _is_chinese_char(cp):
-                flush_raw()
-                ids.append(vocab_get(ch, unk_id))
-            else:
-                raw.append(ch)
+            ids.extend([vocab_get(ch, unk_id) for ch in match.group(0)])
+            pos = match.end()
+        if pos < len(text):
+            scan_segment(text[pos:])
         flush_raw()
 
         body_budget = max_len - 2
@@ -204,6 +254,7 @@ def _bucket_batches(
     seqs: list[list[int]],
     max_len: int,
     batch_size: int,
+    parallel: bool = False,
 ) -> list[tuple[list[int], list[list[int]]]]:
     buckets: dict[int, list[int]] = {}
     for idx, seq in enumerate(seqs):
@@ -212,11 +263,18 @@ def _bucket_batches(
         buckets.setdefault(key, []).append(idx)
 
     jobs: list[tuple[list[int], list[list[int]]]] = []
-    for key in sorted(buckets):
-        idxs = buckets[key]
-        for i in range(0, len(idxs), batch_size):
-            sub_idxs = idxs[i : i + batch_size]
+    for key in sorted(buckets, reverse=True):
+        idxs = sorted(buckets[key], key=lambda i: len(seqs[i]), reverse=True)
+        # Parallel workers are most effective at roughly one thousand padded tokens per job:
+        # large transformer batches become cache/memory-bound, while tiny jobs only add dispatch overhead.
+        i = 0
+        while i < len(idxs):
+            limit = batch_size
+            if parallel:
+                limit = min(batch_size, max(1, 1024 // len(seqs[idxs[i]])))
+            sub_idxs = idxs[i : i + limit]
             jobs.append((sub_idxs, [seqs[k] for k in sub_idxs]))
+            i += limit
     return jobs
 
 
@@ -228,7 +286,7 @@ def _run_bucketed_items(
     parallel: bool,
     executor: concurrent.futures.ThreadPoolExecutor | None,
 ) -> list[Any]:
-    jobs = _bucket_batches(seqs, max_len=max_len, batch_size=batch_size)
+    jobs = _bucket_batches(seqs, max_len=max_len, batch_size=batch_size, parallel=parallel)
     if parallel and len(jobs) > 1 and executor is not None:
         job_results = list(executor.map(lambda job: batch_fn(job[1]), jobs))
     else:
@@ -239,6 +297,19 @@ def _run_bucketed_items(
         for idx, val in zip(idxs, rows):
             output[idx] = val
     return output
+
+
+def _encode_batch(seqs: list[list[int]], pad_id: int) -> tuple[np.ndarray, np.ndarray]:
+    ml = max(len(s) for s in seqs)
+    if all(len(s) == ml for s in seqs):
+        return np.asarray(seqs, dtype=np.int64), np.ones((len(seqs), ml), dtype=np.int64)
+
+    ids = np.full((len(seqs), ml), pad_id, dtype=np.int64)
+    mask = np.zeros((len(seqs), ml), dtype=np.int64)
+    for j, seq in enumerate(seqs):
+        ids[j, : len(seq)] = seq
+        mask[j, : len(seq)] = 1
+    return ids, mask
 
 
 class OjinjinClassifier:
@@ -281,6 +352,7 @@ class OjinjinClassifier:
         self.session = ort.InferenceSession(
             str(model_path), sess_options=opts, providers=["CPUExecutionProvider"]
         )
+        self.output_name = self.session.get_outputs()[0].name
         self.parallel_buckets = parallel_buckets
         self._parallel_executor: concurrent.futures.ThreadPoolExecutor | None = None
 
@@ -305,14 +377,9 @@ class OjinjinClassifier:
         self.close()
 
     def _run_batch(self, seqs: list[list[int]]) -> np.ndarray:
-        pad_id = self.tokenizer.pad_id
-        ml = max(len(s) for s in seqs)
-        ids = np.full((len(seqs), ml), pad_id, dtype=np.int64)
-        mask = np.zeros((len(seqs), ml), dtype=np.int64)
-        for j, seq in enumerate(seqs):
-            ids[j, : len(seq)] = seq
-            mask[j, : len(seq)] = 1
-        return self.session.run(None, {"input_ids": ids, "attention_mask": mask})[0].reshape(-1).astype(np.float32)
+        ids, mask = _encode_batch(seqs, self.tokenizer.pad_id)
+        logits = self.session.run([self.output_name], {"input_ids": ids, "attention_mask": mask})[0]
+        return logits.reshape(-1).astype(np.float32, copy=False)
 
     def predict_logits(
         self,
@@ -323,9 +390,9 @@ class OjinjinClassifier:
     ) -> np.ndarray:
         """Return temperature-calibrated log-odds for each comment text.
 
-        When `bucketed=True`, groups sequences into compact length buckets (<=32 / <=64 / <=128 / <=max_len)
-        so one long essay comment never forces short comments in the same batch to pad to 192 tokens
-        (verified 2.2x-2.3x faster on real mixed-length comment pages with r>=0.999 numerical fidelity).
+        When `bucketed=True`, groups sequences into compact length buckets (<=32 / <=64 / <=128 / <=max_len),
+        sorts each bucket by descending length, and schedules longer batches first so one long essay comment
+        never forces short comments in the same batch to pad to 192 tokens.
         """
         if not texts:
             return np.zeros((0,), dtype=np.float32)
@@ -454,15 +521,10 @@ class OjinjinCascadeClassifier:
         pad_id = self.fast.tokenizer.pad_id
 
         def run_cascade_batch(sub_seqs: list[list[int]]) -> list[tuple[float, float]]:
-            ml = max(len(s) for s in sub_seqs)
-            ids = np.full((len(sub_seqs), ml), pad_id, dtype=np.int64)
-            mask = np.zeros((len(sub_seqs), ml), dtype=np.int64)
-            for j, s in enumerate(sub_seqs):
-                ids[j, : len(s)] = s
-                mask[j, : len(s)] = 1
+            ids, mask = _encode_batch(sub_seqs, pad_id)
             z, d = self.cascade_session.run(None, {"input_ids": ids, "attention_mask": mask})
-            z_flat = z.reshape(-1).astype(np.float32)
-            d_flat = d.reshape(-1).astype(np.float32)
+            z_flat = z.reshape(-1).astype(np.float32, copy=False)
+            d_flat = d.reshape(-1).astype(np.float32, copy=False)
             d_prob = 1.0 / (1.0 + np.exp(-np.clip(d_flat, -30.0, 30.0)))
             return list(zip(z_flat, d_prob))
 
