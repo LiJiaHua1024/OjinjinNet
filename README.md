@@ -15,7 +15,7 @@
 - **纯净三档纯 CPU ONNX INT8 梯度（`v1.5.0`）**：提供 **`1.08 MB`（Nano，`RepConv17` 重参数卷积 Static QDQ INT8）**、**`7.30 MB`（Lite，`MiniRBT-H256` 6 层 + `RichPool` 四路池化 Dynamic INT8）**、**`49.49 MB`（Pro，`MacBERT-6L` SmoothQuant INT8）** 三档清晰阶梯。原 `16.86 MB Standard` 档已被 `7.30 MB Lite v1.5` 全面反超并在本代正式退役。
 - **高精确区间大幅收紧与越级提升（`v1.5.0`）**：在封存双卷 `Bench-v3 Real (2,987)` 与 `Hard (1,434)` 上，`Pro v1.5` 的 `Hard` 纯文本 `PR-AUC` 升至 **`0.9398`（`+1.87 pp`）**、`R@P99%` 由 `47.7%` 升至 **`67.7%`**、`Hard` 开箱误杀由 `8` 条降至 **`5` 条**（硬负误杀减半至 `3` 条）；`7.30 MB Lite v1.5` 的 `Hard` 纯文本 `PR-AUC` 达 **`0.9246`（`+2.42 pp`）**、`Hard` 综合 **`0.9837`**，以约 `1/7` 体积越级反超上代 `49.49 MB Pro v1.4`；`1.08 MB Nano v1.5` 体积较上代再减 `11%`，`Real` 综合 `PR-AUC 0.9964`、`Best F0.5 0.9922`、开箱 **`99.0%` 精准 / `97.2%` 召回 / 仅 `1` 条误杀**（近 1 年前 4 个视频年龄段全 `0` 误杀，`>1 年` 老视频 `100%` 召回）。
 - **开箱即用的 `Nano v1.5 → Pro v1.5` 两级级联（`OjinjinCascadeClassifier`）**：`Nano` 先在 `2.23 ms` 内完成绝大多数明确评论分诊，在 `Bench-v3 Real` 上 `L2D-FP 10%` 档仅将 **`4.65%`** 边界评论转交 `Pro` 复核（20 条整页估算均值约 **`~9.2 ms`**），`Real` 纯文本 `PR-AUC` 达 **`0.9659`**，`Hard` 端到端综合 `PR-AUC` 达 **`0.9830`** 且开箱误杀压至全系最低 **`4` 条（`-43%`，硬负仅 `3` 条）**。
-- **极简运行时与长度分桶**：Python 推理包仅依赖 `onnxruntime` 与 `numpy`，内置单遍 WordPiece 分词、8K 词片缓存、自动长度分桶并行批处理（`parallel_buckets=True`，串并行输出 `max_logit_diff = 0`）及 1 KB 元信息融合权重，便于移植至 Kotlin、Swift、Rust 或 JavaScript。
+- **极简运行时与长度分桶**：Python 推理包仅依赖 `onnxruntime` 与 `numpy`，内置单遍 WordPiece 分词、8K 词片缓存、自动长度分桶并行批处理（`parallel_buckets=True`，常见整页分布串并行输出 `max_logit_diff = 0`）及 1 KB 元信息融合权重，便于移植至 Kotlin、Swift、Rust 或 JavaScript。
 
 ---
 
@@ -139,7 +139,7 @@ print(cascade.predict_detailed(["确实难绷", "怕的不是工具变强，是�
 2. **`RichPool` 四路池化 + 平衡蒸馏打破轻量模型上限**：`Lite v1.5` 在 6 层 `MiniRBT-H256` 顶部引入 `CLS + Mean + Max + Attention` 四路丰富池化，并采用 `Hinton T=2` KL 与分桶平衡目标，单凭 `7.30 MB` 体积即在 `Hard` 双赛道反超上代 `49.49 MB Pro v1.4` 与 4 层 `16.86 MB Standard`。
 3. **`RepConv17` 数学等价结构重参数化（`Nano v1.5`）**：训练期保持 4 路多尺度空洞深度卷积（`k=3` 与 `k=5, d∈{1,2,4}`）捕捉长距离句式，导出 ONNX 前将 4 路卷积与偏置数学等价折叠为单层 `Conv1d(k=17)`（数值误差 `<2e-7`），配合低秩词表嵌入与去 Trigram 精简，使 `Nano` 从初版 `1.72 MB / 3.42 ms` 压缩至 **`1.08 MB / 2.23 ms`**（同时较 `v1.4` 缩小 `11%`），保持 `20.9k 条/秒` 弹幕级吞吐。
 4. **SmoothQuant 修复 768 维中文 Encoder 的 INT8 精度损失**：在导出 `MacBERT-6L` 阶段插入等价通道缩放（`α=0.80`，权重增量约 `60 KB`），缓解 FFN 输出 `18×` 离群值导致的量化退化，`v1.5 Pro` INT8 与 FP32 相关系数达 `0.9991`。
-5. **词表按频裁剪、Head-Tail 截断与并行分桶推理**：词表裁剪至 `4,096 / 8,192 / 10,000`，超长评论保留前 140 与后 50 token；内置 8K 词片 LRU 缓存与 `≤32 / ≤64 / ≤128 / ≤192` token 分组并行执行（`--parallel-buckets`），串并行输出零误差（`max_logit_diff = 0`）。
+5. **词表按频裁剪、Head-Tail 截断与并行分桶推理**：词表裁剪至 `4,096 / 8,192 / 10,000`，超长评论保留前 140 与后 50 token；内置 8K 词片 LRU 缓存、`≤32 / ≤64 / ≤128 / ≤192` token 分桶、桶内长度排序与约 1K padded-token 自适应并行批大小（`--parallel-buckets`），在常见整页分布上串并行输出零误差（`max_logit_diff = 0`）。
 
 ---
 
